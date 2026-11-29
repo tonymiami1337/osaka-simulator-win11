@@ -14,13 +14,14 @@ Open PowerShell in this repository and give the script the folder containing `ts
 
 For later launches, double-click `local-game\tsu_han.exe`. The script copies `tsu_han.dat` if present. The new installation then saves its progress in its own folder.
 
-Use a fresh destination for each configuration. For example, this creates a fullscreen copy with a Russian title and startup messages.
+Use a fresh destination for each configuration. For example, this creates a fullscreen 4K copy with a Russian title and startup messages.
 
 ```powershell
-.\Install-OsakaWin11.ps1 -GamePath 'C:\Games\Osaka Simulator' -OutputPath '.\local-game-russian' -Mode Fullscreen -Language Russian -Launch
+.\Install-OsakaWin11.ps1 -GamePath 'C:\Games\Osaka Simulator' -OutputPath '.\local-game-4k' -Mode Fullscreen -Resolution UHD -Language Russian -Launch
 ```
 
-- **Display.** `Windowed` defaults to 1280×720 and fits the result inside the primary display's work area. `Fullscreen` requests the selected video mode. `SafeWindow` uses the stock 640×480 preset. Use `-Width` and `-Height` to set a different resolution.
+- **Display.** `-Resolution HD` renders at 1280×720, `FullHD` at 1920×1080, `QHD` at 2560×1440, and `UHD` at 3840×2160. Each preset requests those exact pixels. The Windows manifest enables DPI awareness so desktop scaling does not enlarge the game window.
+- **Display modes.** An explicitly sized window must fit in the primary desktop's work area. Use `-Mode Fullscreen` for a video mode exposed by your monitor and driver. With no explicit resolution, `Windowed` starts at 1280×720 and scales down if needed. `SafeWindow` uses the original 640×480 preset. For a custom resolution, use `-Width` and `-Height`.
 - **Timing.** The patch enables the game's built-in frame pacing on all frames. Use `-OriginalTiming` for a comparison with the original behavior.
 - **Graphics.** Try `-Shaders Software` if hair or parts of the model are missing or turn blue. Shader behavior depends on the driver. The default keeps the original setting.
 - **Language.** English and Russian cover the window title and the startup error messages. The in-game menus and TV graphics still use the Japanese text baked into the original textures. Russian startup messages require Windows ANSI code page 1251 or UTF-8. `-Language Original` preserves the original strings.
@@ -35,6 +36,6 @@ The normal window and fullscreen code share two 32-bit resolution values at file
 
 The rendering loop measures the previous frame with `timeGetTime`, compares it with the selected duration (16.67 ms in the fastest preset), and sleeps for any remaining time. A flag check at file offset `0x4F528` can skip this wait even when a frame completes early. The patch clears that branch and preserves the original timing table.
 
-The tested Windows 11 x64 system rendered the scene at 1280×720 in both display modes. The patched window ran at about 60 FPS, as did the control once its frame pacing was active. Both display modes exited normally and updated the copied save.
+On Windows 11 x64, the game rendered at 1280×720 and 1920×1080 windowed and at 2560×1440 fullscreen. A 3840×2160 diagnostic window initialized Direct3D at that size. The test display only exposed modes up to 2560×1440, so 3840×2160 fullscreen still needs verification on a 4K display. The patched HD window ran at about 60 FPS, as did the control once its frame pacing was active. Both display modes exited normally and updated the copied save.
 
 This repository contains the patch code and translated strings. It requires an existing copy of the game.

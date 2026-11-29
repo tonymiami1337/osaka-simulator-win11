@@ -9,6 +9,9 @@ param(
     [ValidateSet('Windowed', 'Fullscreen', 'SafeWindow')]
     [string] $Mode = 'Windowed',
 
+    [ValidateSet('HD', 'FullHD', 'QHD', 'UHD')]
+    [string] $Resolution = 'HD',
+
     [ValidateRange(640, 3840)]
     [int] $Width = 1280,
 
@@ -80,8 +83,71 @@ if ($hash -ne $supportedHash) {
     throw "Unsupported tsu_han.exe build. SHA-256: $hash"
 }
 
+$presets = @{
+    HD = 1280, 720
+    FullHD = 1920, 1080
+    QHD = 2560, 1440
+    UHD = 3840, 2160
+}
+$explicitPreset = $PSBoundParameters.ContainsKey('Resolution')
+$customSize = $PSBoundParameters.ContainsKey('Width') -or $PSBoundParameters.ContainsKey('Height')
+if ($explicitPreset -and $customSize) {
+    throw 'Choose either a resolution preset or a custom width and height.'
+}
+if ($Mode -eq 'SafeWindow' -and ($explicitPreset -or $customSize)) {
+    throw 'SafeWindow always uses 640 x 480. Pick Windowed or Fullscreen to set a resolution.'
+}
+if (!$customSize) {
+    $Width, $Height = $presets[$Resolution]
+}
+
 Add-Type -AssemblyName System.Windows.Forms
-$desktop = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+if (!('OsakaDisplay' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class OsakaDisplay
+{
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    // DEVMODEW holds physical display pixels, independent of desktop DPI.
+    [StructLayout(LayoutKind.Explicit, Size = 220)]
+    private struct DisplayMode
+    {
+        [FieldOffset(68)] public ushort Size;
+        [FieldOffset(168)] public int BitsPerPixel;
+        [FieldOffset(172)] public int Width;
+        [FieldOffset(176)] public int Height;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplaySettings(string deviceName, int index, ref DisplayMode mode);
+
+    public static bool SupportsFullscreen(string deviceName, int width, int height)
+    {
+        var mode = new DisplayMode { Size = 220 };
+        for (var index = 0; EnumDisplaySettings(deviceName, index, ref mode); index++)
+        {
+            if (mode.Width == width && mode.Height == height && mode.BitsPerPixel == 32)
+                return true;
+        }
+        return false;
+    }
+}
+'@
+}
+$previousDpiContext = [OsakaDisplay]::SetThreadDpiAwarenessContext([IntPtr](-4))
+try {
+    $screen = [Windows.Forms.Screen]::PrimaryScreen
+    $desktop = $screen.WorkingArea
+}
+finally {
+    if ($previousDpiContext -ne [IntPtr]::Zero) {
+        [void][OsakaDisplay]::SetThreadDpiAwarenessContext($previousDpiContext)
+    }
+}
 $settings = [ordered]@{
     WindowConfig = 2
     WindowMode = 1
@@ -92,12 +158,18 @@ $settings = [ordered]@{
 
 switch ($Mode) {
     'Windowed' {
-        $scale = [Math]::Min(1, [Math]::Min($desktop.Width / $Width, $desktop.Height / $Height))
+        $scale = [Math]::Min(1.0, [Math]::Min($desktop.Width / $Width, $desktop.Height / $Height))
+        if ($scale -lt 1 -and ($explicitPreset -or $customSize)) {
+            throw "A $Width x $Height window would exceed the desktop work area. Try Fullscreen or a smaller resolution."
+        }
         $Width = [int][Math]::Floor($Width * $scale)
         $Height = [int][Math]::Floor($Height * $scale)
     }
     'Fullscreen' {
         $settings.WindowMode = 2
+        if ($Launch -and ![OsakaDisplay]::SupportsFullscreen($screen.DeviceName, $Width, $Height)) {
+            throw "The primary display does not expose a $Width x $Height fullscreen mode. Choose a supported resolution."
+        }
     }
     'SafeWindow' {
         $settings.WindowConfig = 0
@@ -172,6 +244,7 @@ if ([IO.Path]::GetDirectoryName($stage) -ne [IO.Path]::GetFullPath($parent)) {
 [void][IO.Directory]::CreateDirectory($stage)
 try {
     [IO.File]::WriteAllBytes((Join-Path $stage 'tsu_han.exe'), $image)
+    [IO.File]::Copy((Join-Path $PSScriptRoot 'tsu_han.exe.manifest'), (Join-Path $stage 'tsu_han.exe.manifest'))
     [IO.File]::WriteAllBytes((Join-Path $stage 'tsu_han.cfg'), $byteEncoding.GetBytes($config))
     if ([IO.File]::Exists($save)) {
         [IO.File]::Copy($save, (Join-Path $stage 'tsu_han.dat'))
