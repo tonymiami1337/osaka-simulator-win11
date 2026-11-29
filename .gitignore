@@ -1,0 +1,8 @@
+/local-game*/
+/.osaka-stage-*/
+*.exe
+*.dll
+*.bin
+*.dat
+*.cfg
+*.log
