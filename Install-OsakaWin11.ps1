@@ -24,7 +24,7 @@ param(
     [ValidateSet('English', 'Russian', 'Original')]
     [string] $Language = 'English',
 
-    [ValidateSet('60', '165')]
+    [ValidateSet('60', '72', '120', '144', '165')]
     [int] $FrameRate = 60,
 
     [switch] $OriginalTiming,
@@ -189,12 +189,12 @@ if (!$OriginalTiming) {
     # Always use the game's timing table when a frame finishes early.
     Set-CheckedBytes $image 0x4F528 @(0x74, 0x17) @(0x90, 0x90)
 }
-if ($FrameRate -eq 165) {
+if ($FrameRate -gt 60) {
     if ($OriginalTiming) {
-        throw 'The 165 FPS mode uses its own frame pacing. Remove OriginalTiming to enable it.'
+        throw "The $FrameRate FPS preset uses its own frame pacing. Remove OriginalTiming to enable it."
     }
     . (Join-Path $PSScriptRoot 'Install-HighRefreshPatch.ps1')
-    Install-HighRefreshPatch -Image $image
+    Install-HighRefreshPatch -Image $image -FrameRate $FrameRate
 }
 if ($Shaders -eq 'Hardware') {
     $settings.ShaderMode = 0

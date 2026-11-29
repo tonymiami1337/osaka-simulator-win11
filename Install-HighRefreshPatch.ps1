@@ -1,5 +1,5 @@
 function Install-HighRefreshPatch {
-    param([byte[]] $Image)
+    param([byte[]] $Image, [byte] $FrameRate)
 
     # Expose the frame-pacing code and API name in existing section padding.
     # The end of .data supplies eight zero-initialized bytes for the QPC clock.
@@ -29,7 +29,7 @@ function Install-HighRefreshPatch {
     Set-CheckedBytes $Image 0x4FB5B @(0xEB, 0x03, 0x8D, 0x49, 0x00) @(0xE9, 0xB0, 0x53, 0x07, 0x00)
 
     # Stop using the simulation timestep as the render interval.
-    # Resolve QueryPerformanceFrequency once and wait for 1/165 second using
+    # Resolve QueryPerformanceFrequency once and wait for the selected interval using
     # QueryPerformanceCounter. Sleep before polling the final fraction.
     [byte[]] $waitForFrame = @(
         0x53, 0x83, 0xEC, 0x08,                   # preserve EBX and allocate a LARGE_INTEGER
@@ -43,7 +43,7 @@ function Install-HighRefreshPatch {
         0x8B, 0xCC, 0x51, 0xFF, 0xD0,
         0x85, 0xC0, 0x74, 0x47,
         0x8B, 0x04, 0x24, 0x8B, 0x54, 0x24, 0x04,
-        0xB9, 0xA5, 0x00, 0x00, 0x00, 0xF7, 0xF1, # divide the clock frequency by 165
+        0xB9, $FrameRate, 0x00, 0x00, 0x00, 0xF7, 0xF1, # divide the clock frequency by the selected FPS
         0xA3, 0x20, 0xC3, 0x50, 0x00, 0x8B, 0xD8,
         0x8B, 0xC4, 0x50,
         0xFF, 0x15, 0x94, 0x51, 0x4C, 0x00,       # QueryPerformanceCounter
