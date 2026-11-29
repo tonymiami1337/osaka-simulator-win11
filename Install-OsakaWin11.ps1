@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)]
     [string] $GamePath,
 
-    [string] $OutputPath = (Join-Path $PSScriptRoot 'local-game'),
+    [string] $OutputPath,
 
     [ValidateSet('Windowed', 'Fullscreen', 'SafeWindow')]
     [string] $Mode = 'Windowed',
@@ -40,6 +40,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if (!$PSBoundParameters.ContainsKey('OutputPath')) {
+    $OutputPath = Join-Path $PSScriptRoot 'local-game'
+}
 
 function Set-CheckedBytes {
     param([byte[]] $Image, [int] $Offset, [byte[]] $Expected, [byte[]] $Replacement)

@@ -1,11 +1,16 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string] $GamePath = (Split-Path -Parent $PSScriptRoot),
+    [string] $GamePath,
     [ValidateSet('English', 'Russian')]
     [string] $Language = $(if ((Get-UICulture).TwoLetterISOLanguageName -eq 'ru') { 'Russian' } else { 'English' }),
     [string] $AtlasPath
 )
+
+$ErrorActionPreference = 'Stop'
+if (!$PSBoundParameters.ContainsKey('GamePath')) {
+    $GamePath = Split-Path -Parent $PSScriptRoot
+}
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
