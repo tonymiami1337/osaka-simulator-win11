@@ -24,9 +24,16 @@ param(
     [ValidateSet('English', 'Russian', 'Original')]
     [string] $Language = 'English',
 
+    [ValidateSet('Original', 'English', 'Russian')]
+    [string] $TextureLanguage = 'Original',
+
     [ValidateSet('60', '72', '120', '144', '165')]
     [int] $FrameRate = 60,
 
+    [ValidateSet('Keep', 'Manual', 'Automatic')]
+    [string] $CameraMode = 'Keep',
+
+    [switch] $SmoothCamera,
     [switch] $OriginalTiming,
     [switch] $Launch
 )
@@ -196,6 +203,13 @@ if ($FrameRate -gt 60) {
     . (Join-Path $PSScriptRoot 'Install-HighRefreshPatch.ps1')
     Install-HighRefreshPatch -Image $image -FrameRate $FrameRate
 }
+if ($SmoothCamera) {
+    . (Join-Path $PSScriptRoot 'Install-CameraPatch.ps1')
+    $image = Install-CameraPatch -Image $image -HighRefresh:($FrameRate -gt 60)
+}
+if ($CameraMode -ne 'Keep') {
+    $settings.CameraMode = [int]($CameraMode -eq 'Automatic')
+}
 if ($Shaders -eq 'Hardware') {
     $settings.ShaderMode = 0
 }
@@ -265,6 +279,10 @@ try {
         foreach ($archive in $archives[$folder]) {
             [IO.File]::Copy($archive.FullName, (Join-Path $destination $archive.Name))
         }
+    }
+    if ($TextureLanguage -ne 'Original') {
+        . (Join-Path $PSScriptRoot 'SettingsTexture.ps1')
+        Update-SettingsTexture -ArchivePath (Join-Path $stage 'model\texture02.bin') -Language $TextureLanguage
     }
     [IO.Directory]::Move($stage, $output)
 }
